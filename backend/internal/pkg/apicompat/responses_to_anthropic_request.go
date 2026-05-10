@@ -744,6 +744,10 @@ func parseContentBlocks(raw json.RawMessage) []AnthropicContentBlock {
 
 // convertResponsesToAnthropicTools maps Responses API tools to Anthropic format.
 // Reverse of convertAnthropicToolsToResponses.
+//
+// web_search is converted to Anthropic's native web_search_20250305 server tool.
+// Other non-function tool types (file_search, code_interpreter, etc.) are skipped
+// as they have no Anthropic equivalent.
 func convertResponsesToAnthropicTools(tools []ResponsesTool) []AnthropicTool {
 	var out []AnthropicTool
 	for _, t := range tools {
@@ -766,10 +770,9 @@ func convertResponsesToAnthropicTools(tools []ResponsesTool) []AnthropicTool {
 				InputSchema: normalizeAnthropicInputSchema(t.Parameters),
 			})
 		default:
-			// Skip all non-function tool types (web_search, namespace, file_search,
-			// code_interpreter, etc.) — these are OpenAI platform-specific server-side
-			// tools that have no equivalent in Anthropic's tool_use protocol.
-			// Passing them through causes 422 from Anthropic/kiro-rs upstream.
+			// Skip other non-function tool types (namespace, file_search,
+			// code_interpreter, etc.) — these are OpenAI platform-specific
+			// server-side tools that have no equivalent in Anthropic's protocol.
 			continue
 		}
 	}
