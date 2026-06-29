@@ -745,14 +745,17 @@ func parseContentBlocks(raw json.RawMessage) []AnthropicContentBlock {
 // convertResponsesToAnthropicTools maps Responses API tools to Anthropic format.
 // Reverse of convertAnthropicToolsToResponses.
 //
-// web_search is converted to Anthropic's native web_search_20250305 server tool.
-// Other non-function tool types (file_search, code_interpreter, etc.) are skipped
-// as they have no Anthropic equivalent.
+// web_search/google_search tools are converted to Anthropic's native
+// web_search_20250305 server tool. Custom and unknown tool types are normalized
+// to valid Anthropic tool shapes so downstream account-specific filters can
+// decide whether to keep or drop server tools.
 func convertResponsesToAnthropicTools(tools []ResponsesTool) []AnthropicTool {
 	var out []AnthropicTool
 	for _, t := range tools {
 		switch {
 		case strings.HasPrefix(t.Type, "web_search"), t.Type == "google_search":
+			// Anthropic server tools carry type/name only; adding input_schema makes
+			// the request fail validation on Anthropic-compatible upstreams.
 			out = append(out, AnthropicTool{
 				Type: "web_search_20250305",
 				Name: "web_search",
@@ -770,10 +773,12 @@ func convertResponsesToAnthropicTools(tools []ResponsesTool) []AnthropicTool {
 				InputSchema: normalizeAnthropicInputSchema(t.Parameters),
 			})
 		default:
-			// Skip other non-function tool types (namespace, file_search,
-			// code_interpreter, etc.) — these are OpenAI platform-specific
-			// server-side tools that have no equivalent in Anthropic's protocol.
-			continue
+			out = append(out, AnthropicTool{
+				Type:        t.Type,
+				Name:        t.Name,
+				Description: t.Description,
+				InputSchema: normalizeAnthropicInputSchema(t.Parameters),
+			})
 		}
 	}
 	return out
