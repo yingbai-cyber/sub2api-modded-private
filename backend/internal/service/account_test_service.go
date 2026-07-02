@@ -401,7 +401,7 @@ func applyClaudeAccountTestHeaders(req *http.Request, account *Account, authToke
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("anthropic-version", "2023-06-01")
 
-	if account.IsOAuth() {
+	if account.IsOAuth() || account.Type == AccountTypeKiro {
 		for key, value := range claude.DefaultHeaders() {
 			req.Header.Set(key, value)
 		}
@@ -671,7 +671,6 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 		apiURL = buildAnthropicMessagesURL(normalizedBaseURL)
 	} else if account.Type == "kiro" {
 		// Kiro - use Bearer token via kiro-rs proxy
-		useBearer = true
 		authToken = account.GetCredential("api_key")
 
 		baseURL := account.GetCredential("base_url")
