@@ -59,7 +59,7 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 		return req, body, err
 	}
 
-	// 确定目标URL。Anthropic 上游 base 协议化（仅 APIKey 账号有自定义 base 语义）：
+	// 确定目标URL。Anthropic 上游 base 协议化（仅 APIKey/Kiro 账号有自定义 base 语义）：
 	// CN/多协议账号（api_protocol=anthropic/adaptive）用 GetAnthropicProtocolBaseURL
 	// 拼 {base}/v1/messages，不带 ?beta=true（第三方端点不接受该参数，与 OpenAI 族
 	// nativeAnthropicTargetURL 对齐）；classic anthropic 账号保持
@@ -87,6 +87,7 @@ func (s *GatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Contex
 		if err != nil {
 			return nil, nil, err
 		}
+		baseURL = validatedURL
 		targetURL = s.buildCustomRelayURL(validatedURL, "/v1/messages", account)
 	}
 
