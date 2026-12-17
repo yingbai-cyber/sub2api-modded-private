@@ -2665,7 +2665,14 @@
 
 **验证结果**：
 - 本机只做源码级 rebase、冲突解决与只读静态核对；**未运行 build / test / vet / gofmt / pnpm，也未安装依赖，未手动重启**。
-- **待 GitHub Actions 验证**（即将推送 `rebase/upstream-v0.2.29`，不含 `[deploy]`，触发 CI / Build / Security Scan，Deploy 保持跳过）。
+- 首次推送 `34198e6c7` 后，CI `49970120408`（`shell` / `frontend` / `release-helpers` 成功）、Build `49970120396`、Security Scan `49970120398` 均因 `internal/service/antigravity_gateway_service.go:126` 缺少 `github.com/gin-gonic/gin` import 编译失败（重放 Kiro 旧提交时自动合并移除了上游新增的 `gin` import）。
+- 提交 `00f763c56` 补回 `gin` import 后：Security Scan `49970939690`（`frontend-security` + `backend-security`）与 CI `49970939739` 的 `shell` / `frontend` / `release-helpers` / `golangci-lint` 全通过；仅 `TestParseOpenAIImagesRequest_MultipartGenerationUploadUsesBasicWeb2API` 单测失败，原因是冲突合并 `classifyOpenAIImagesCapability` 时误把所有 `req.HasImageInputs()`（含 multipart 上传）判为 `Native`，与本地 image2 工作区 free OAuth web2api 上传参考图走 `Basic` 语义冲突。
+- 提交 `5273dbe8f` 将 `classifyOpenAIImagesCapability` 精确化为：`req.IsEdits()`、JSON `InputImageURLs`、`Mask` 或 `Markup` 走 `Native`，而 `/v1/images/generations` 上不带 mask/markup 的纯 multipart 上传保持 `Basic`（同时在 `unsupportedOpenAIImagesWeb2APIParams` 中拒绝 `markup`）。
+- **Actions（`5273dbe8f`）全绿**：
+  - **CI** run `49972387911`：`shell` / `release-helpers` / `frontend`（typecheck + critical vitest）/ `golangci-lint` / `test`（Unit + Integration tests）全部 success。
+  - **Build** run `49972387878`：Detect changed areas / Build embedded Linux binary（前端 embed 构建、全量后端测试、嵌入式二进制构建与产物上传）全部 success；**Deploy skipped**（提交不含 `[deploy]`）。
+  - **Security Scan** run `49972387872`：`frontend-security`（pnpm audit + exceptions）/ `backend-security`（Go 1.27.5 + govulncheck）全部 success。
+- `origin/main` 仍为 `10af7908f`，未改写；待用户确认后再在 `rebase/upstream-v0.2.29` 推送 `[deploy]` 触发部署。
 
 ### YYYY-MM-DD：补丁名称
 **类型**：功能 / 修复 / 运维适配 / 反代适配 / 风控适配
