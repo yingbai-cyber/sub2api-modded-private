@@ -2672,7 +2672,8 @@
   - **CI** run `49972387911`：`shell` / `release-helpers` / `frontend`（typecheck + critical vitest）/ `golangci-lint` / `test`（Unit + Integration tests）全部 success。
   - **Build** run `49972387878`：Detect changed areas / Build embedded Linux binary（前端 embed 构建、全量后端测试、嵌入式二进制构建与产物上传）全部 success；**Deploy skipped**（提交不含 `[deploy]`）。
   - **Security Scan** run `49972387872`：`frontend-security`（pnpm audit + exceptions）/ `backend-security`（Go 1.27.5 + govulncheck）全部 success。
-- `origin/main` 仍为 `10af7908f`，未改写；待用户确认后再在 `rebase/upstream-v0.2.29` 推送 `[deploy]` 触发部署。
+- 文档与追踪整理提交 `1cb15fb61` 的 CI `49974816122`、Build `49974816241`（Deploy skipped）、Security Scan `49974816195` 也全部 success。
+- 用户已确认部署：在 `rebase/upstream-v0.2.29` 推送带 `[deploy]` 的提交触发 GitHub Actions 发布，`origin/main` 仍为 `10af7908f` 不改写。
 
 ### YYYY-MM-DD：补丁名称
 **类型**：功能 / 修复 / 运维适配 / 反代适配 / 风控适配
