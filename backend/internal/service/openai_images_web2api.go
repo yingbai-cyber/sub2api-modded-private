@@ -127,6 +127,9 @@ func unsupportedOpenAIImagesWeb2APIParams(parsed *OpenAIImagesRequest) []string 
 	if parsed.HasMask || parsed.MaskImageURL != "" || parsed.MaskUpload != nil {
 		unsupported = append(unsupported, "mask")
 	}
+	if strings.TrimSpace(parsed.MarkupImageURL) != "" || parsed.MarkupUpload != nil {
+		unsupported = append(unsupported, "markup")
+	}
 	if len(parsed.InputImageURLs) > 0 {
 		unsupported = append(unsupported, "input_image_urls")
 	}

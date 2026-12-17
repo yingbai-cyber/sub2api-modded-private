@@ -725,7 +725,13 @@ func classifyOpenAIImagesCapability(req *OpenAIImagesRequest) OpenAIImagesCapabi
 	if req.Stream || req.N != 1 || req.HasMask || req.HasNativeOptions {
 		return OpenAIImagesCapabilityNative
 	}
-	if req.IsEdits() || req.HasImageInputs() {
+	// All /images/edits requests require Native capability. On /images/generations,
+	// JSON image URLs, masks, and markup also require Native; multipart reference
+	// image uploads without mask/markup remain Basic so free OAuth web2api
+	// image-workspace generation keeps working.
+	if req.IsEdits() || len(req.InputImageURLs) > 0 ||
+		strings.TrimSpace(req.MaskImageURL) != "" || req.MaskUpload != nil ||
+		strings.TrimSpace(req.MarkupImageURL) != "" || req.MarkupUpload != nil {
 		return OpenAIImagesCapabilityNative
 	}
 	if req.ResponseFormat != "" && req.ResponseFormat != "b64_json" {
