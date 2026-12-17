@@ -2624,6 +2624,49 @@
 - `d24999e28` 修了这些失败：Grok 诊断测试补上 `AntigravityGatewayService` 的 nil；查询订单只在 legacy 请求未完成或响应不是 JSON 时才回退 `findorder`，确认通知不回退；图片夹具改用 PNG 魔数；Gemini 默认清单断言改为 `gemini-3.5-flash`；GPT-5.5 退役测试补 `ListSchedulableByGroupIDAndPlatform`。该提交的 GitHub Actions 已通过：CI `44225984824`（shell / frontend / release-helpers / golangci-lint / test）、Build `44225984751`（含 backend tests 与嵌入式二进制；Deploy skipped）、Security Scan `44225984758`。
 - `31769f7f7` 只补了上述记录，CI `44227640875`、Build `44227640846`、Security Scan `44227641537` 均成功，Deploy skipped。用户随后确认部署。`0eeec8f3c` 的提交信息含 `[deploy]`。Build `44232368384` 成功，Deploy 成功：2026-11-18T03:52:36Z 安装该 SHA，sha256 `388d81f2b2456d2b345abdbc59bbb62257bd1453f4a048b5cac33ab9dcec7cc2`，本机健康检查与 npm 反代健康检查都是 200，服务为 active。备份为 `sub2api.bak.44232368384.1`。`origin/main` 仍是 `10af7908f`，没有改写。
 
+---
+
+### 2026-12-17：rebase 到 upstream v0.2.29（3e3708377）
+**类型**：上游同步 rebase
+
+**背景**：
+- 上一轮基线 `upstream/main` = `69d2fae91`（VERSION `0.2.22`，已在 `rebase/upstream-v0.2.22` 分支上线 `0eeec8f3c`，最后文档提交 `dd352144e`）。本轮 `upstream/main` 推进到 `3e3708377`：新增 **707** 个提交（430 个非 merge），959 文件 +91339/−5781。新 tag **`v0.2.23`** 至 **`v0.2.29`**（`b0d971761`）；`backend/cmd/server/VERSION` 为 **0.2.29**，tag 之后还有 58 个提交。Go 从 **1.27.4** 升到 **1.27.5**。
+- 上游本轮主要范围：
+  - **OpenAI / 媒体**：GPT-6.3 Astra、GPT Image 2.6 统一 `/v1/images/generations` 多图/mask/markup 输入、GPT-6.2/6.3 计费与 Ultra Fast 渠道覆写、Chat/Responses 空闲超时与流式失败临时不可调度、Header override 身份变量、API Key 忽略默认 tier 降级。
+  - **Composite 账号池 / Ollama Cloud**：composite 跨平台账号池 per-attempt 平台配额预检与 reasoning effort 策略、Ollama Cloud 平台及 credits 模式月度额度、模型发现/列表白名单与 simple-mode 组隔离。
+  - **Anthropic / Gemini / 国产平台**：Anthropic API Key 标准探针（`applyClaudeAccountTestHeaders`）、`mapCompatClientError` 兼容错误收敛、Gemini PDF/Responses grounding 与缓存计费、Kimi 429 过载短冷却、智谱团队额度前缀与重置时间、ClinePass 模型同步。
+  - **运维 / 依赖**：Go 1.27.5、`golang.org/x/*` 升级、前端 `vue-i18n` 与 `dompurify@<3.5.0` 安全修复、新增 migration `243_ollama_cloud_channel_monitor_provider.sql` 与 `252_channel_pricing_ultrafast_multiplier.sql`。
+- rebase 前打回溯分支 `backup/pre-rebase-20261217T025236Z`（指向 `dd352144e`），新开维护分支 `rebase/upstream-v0.2.29`；本地 **265** 个提交全部重放到 `upstream/main`（`3e3708377`）之上。
+- **未** force-push 或改写 `origin/main`（仍为 `10af7908f`）。由于当前 token 无法建 PR 或派发 `workflow_dispatch`，将 `.github/workflows/build.yml` 的 push 分支触发由 `rebase/upstream-v0.2.22` 切换为 `rebase/upstream-v0.2.29` 以跑完整验证；提交信息不含 `[deploy]`，不会触发部署。
+
+**冲突文件与合并策略**（均两边保留）：
+- `backend/internal/service/openai_images.go`：`classifyOpenAIImagesCapability` 合并为 `req.IsEdits() || req.HasImageInputs()`，同时保留本地 multipart 校验（`isOpenAIImageUploadContentType`）和上游 unified `/v1/images/generations` 传图走 Native 能力判定。
+- `backend/internal/handler/openai_chat_completions.go`、`backend/internal/handler/openai_gateway_handler.go`：保留上游 composite 账号池 reasoning effort 策略与 per-attempt 平台预检块，紧随其后保留本地 TTFT `accountSlotStart` / `account_slot_ms` 埋点。
+- `backend/internal/repository/http_upstream.go`：`Do` / `DoWithTLS` 同时保留上游 `httpClientWithGzip` 与本地 `withOpenAITTFTHTTPTrace`。
+- `backend/internal/service/openai_gateway_passthrough.go`：保留上游 `enforceOpenAIGPT63PersistentCeilingFromContext` 与 `actualModel` 传参，同时保留本地 `upstreamCtx`（`detachUpstreamContext`）。
+- `backend/internal/service/gateway_service.go`：保留上游 `listModelCatalogAccounts`、`SimpleModeGroupIsolationEnabled`、Ollama Cloud 空映射 `allowed_models` 合并，以及 `ClaudeUsage` 新增 `thinkingTokens` / `promptTotal*` 字段；同时保留本地 `GetAvailableModelsForDiscovery`、`listAccountsForAvailableModels`（接入 simple-mode 隔离）和 `ClaudeUsage.KiroCredits`。
+- `backend/internal/service/gateway_upstream_request.go`：在 `AccountTypeAPIKey || AccountTypeKiro` 分支同时保留上游 `anthropicUpstreamTargetURL` 与函数级 `baseURL = getAnthropicGatewayBaseURL(account)`（供 Ollama clamp 和 API Key auth 使用）。
+- `backend/internal/pkg/apicompat/responses_to_anthropic_request.go`：保留上游 `strings.HasPrefix(t.Type, "web_search"), t.Type == "google_search"` 转换与未知工具归一化，Kiro 混用过滤仍在 service 层执行。
+- `backend/internal/service/gateway_forward_as_{chat_completions,responses}.go`：保留本地 buffered 路径空流单次重试与 Kiro `web_search` 过滤，同时把上游 2xx `UpdateSessionWindow`、非 failover 错误的 Ops 记录 / passthrough 规则 / `mapCompatClientError` 完整合并进 `handleCCUpstreamError` / `handleResponsesUpstreamError`。
+- `backend/internal/service/account_test_service.go`：在重构后的 `applyClaudeAccountTestHeaders` 中加入 `account.Type == AccountTypeKiro` 走 Bearer 认证与 Claude Code 默认头，同时保留上游官方 API Key 标准探针和 `ApplyHeaderOverrides(req.Context(), req.Header)`。
+- `backend/internal/domain/constants.go`：`PlatformOllamaCloud`、`PlatformComposite` 与 `PlatformKiro` 并存。
+- `backend/internal/service/wire.go`、`backend/cmd/server/wire_gen.go`：`ProvideAccountUsageService` 同时注入上游 `opsService` 与本地 `kiroTokenProvider`，`provideCleanup` 保留 `kiroTokenRefresher` 顺序。
+- `frontend/src/components/account/EditAccountModal.vue`：Ollama Cloud `monthly_credit_usd` 控件留在 Kiro legacy `<template>` 内再闭合；submit 逻辑保留 Kiro native 分支，legacy/apikey 分支内合并上游 `monthly_credit_usd`、智谱团队组织/项目与国产协议字段且无重复写入。
+- `frontend/src/components/account/AccountUsageCell.vue`：保留本地 Kiro credits 余额与计算属性，同时保留上游 `access_token_expired` / `unauthenticated` 错误标签。
+- `frontend/src/components/account/UsageProgressBar.vue`：保留本地 `variant='wide'` 与 `footnote`，同时保留上游 `labelWidth` 与 `precisePercent`。
+- `frontend/package.json`、`frontend/pnpm-lock.yaml`：overrides 取更严约束并集（`nanoid@<3.3.17`、`postcss@<8.5.26`、`dompurify@<3.5.0`、`source-map-js`、`follow-redirects`、`decode-uri-component`）；锁文件已解析到 `dompurify@3.5.1`、`nanoid@3.3.18/3.3.20`、`postcss@8.5.26/8.5.29`。
+- `backend/internal/service/billing_service.go`：`ModelPricing` 同时保留上游 `UltrafastMultiplierOverride` 与本地 `MaxReasoningEffortMultiplier`；`applyModelSpecificPricingPolicyEx` 同时保留上游 `openai.GPT63ModelID(normalized) != ""`、`UltrafastMultiplier` 与本地 `needsMaxReasoningEffortMultiplier`（Fable 5.1 隐式 3x）及 `usesOpenAILegacyLongContextPricing`（threshold==0 不回填 272000）。
+
+**本地补丁静态复核（抽查，未跑 build/test）**：
+- `backend/internal/kiro/` 整包相对 `backup/pre-rebase-20261217T025236Z` 零差异；`gateway_forward.go` 的 `IsKiro()` 分发、`gateway_service.go` 构造器内 `NewKiroTokenProvider`、`SensitiveCredentialKeys` 含 `kiro_api_key`/`client_secret`、`KiroTokenRefresher` 在 `wire.go`/`wire_gen.go` 均完整。
+- OpenAI free OAuth 生图 `shouldUseOpenAIImagesWeb2API`、OAuth legacy `/responses` `detachUpstreamContext`、两处 Kiro `web_search` 过滤、usage_log 尾列 `kiro_credits` 均存在。
+- 全仓无 git 冲突标记；Go **1.27.5**；VERSION **0.2.29**。
+- L9 `platform=kiro` 数据迁移仍未执行，继续等待显式授权。
+
+**验证结果**：
+- 本机只做源码级 rebase、冲突解决与只读静态核对；**未运行 build / test / vet / gofmt / pnpm，也未安装依赖，未手动重启**。
+- **待 GitHub Actions 验证**（即将推送 `rebase/upstream-v0.2.29`，不含 `[deploy]`，触发 CI / Build / Security Scan，Deploy 保持跳过）。
+
 ### YYYY-MM-DD：补丁名称
 **类型**：功能 / 修复 / 运维适配 / 反代适配 / 风控适配
 
