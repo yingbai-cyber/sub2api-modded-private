@@ -2673,7 +2673,10 @@
   - **Build** run `49972387878`：Detect changed areas / Build embedded Linux binary（前端 embed 构建、全量后端测试、嵌入式二进制构建与产物上传）全部 success；**Deploy skipped**（提交不含 `[deploy]`）。
   - **Security Scan** run `49972387872`：`frontend-security`（pnpm audit + exceptions）/ `backend-security`（Go 1.27.5 + govulncheck）全部 success。
 - 文档与追踪整理提交 `1cb15fb61` 的 CI `49974816122`、Build `49974816241`（Deploy skipped）、Security Scan `49974816195` 也全部 success。
-- 用户已确认部署：在 `rebase/upstream-v0.2.29` 推送带 `[deploy]` 的提交触发 GitHub Actions 发布，`origin/main` 仍为 `10af7908f` 不改写。
+- **上线 v0.2.29**：用户确认后推送 `983342c39 docs: deploy rebase onto upstream v0.2.29 [deploy]`，Build+Deploy run `49985284480` 三段全 success（Detect changed areas `154075786379` / Build embedded Linux binary `154075901916` 复用前端缓存并跑完后端测试与嵌入式二进制构建 / Deploy built binary to server `154079478877`）；同提交 Security Scan `49985284636` 也 success。
+  - 部署标记 `/root/sub2api-modded-data/deployments/last-github-actions-deploy.json`：`commit=983342c39d8b8554af06d85a807605cd6bbca11a`、`sha256=5784bb3b2bfd4c05e13b99f17c8bf858d548302ca25c94f369b8854fb7a59ed7`（与 `/root/sub2api-modded/bin/sub2api` 实测 sha256 一致）、`deployed_at=2026-12-17T05:47:14Z`、`health_code=200`、`npm_health_code=200`、`backup=/root/sub2api-modded/bin/sub2api.bak.49985284480.1`。
+  - `sub2api-modded.service` 为 `active (running)`（MainPID=`1270626`，`ActiveEnterTimestamp=Thu 2026-12-17 00:47:10 EST`），宿主机 `http://172.19.0.1:18081/health` 返回 HTTP 200 `{"status":"ok"}`，启动日志无 panic/迁移错误且已在 `172.19.0.1:18081` 监听。
+  - `origin/main` 仍为 `10af7908f`，没有改写；L9 `platform=kiro` 迁移仍未执行。
 
 ### YYYY-MM-DD：补丁名称
 **类型**：功能 / 修复 / 运维适配 / 反代适配 / 风控适配
